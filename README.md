@@ -1,76 +1,87 @@
-﻿#  BudgetBuddy: Intelligent Student Budget Planning Platform
+﻿<div align="center">
 
-> A full-stack personal finance management platform designed to help students track expenses, manage budgets, set savings goals, and visualize their financial habits through a modern, interactive dashboard.
+# 💰 BudgetBuddy 
+### Intelligent Student Budget Planning & Expense Management Platform
 
- Developer: Dnyaneshwari  
- Branch: `dnyaneshwari-budgetbuddy`  
- Organization:Infosys Internship Project  
+[![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactjs.org/)
+[![Django](https://img.shields.io/badge/Django-092E20?style=for-the-badge&logo=django&logoColor=white)](https://www.djangoproject.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+[![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+
+</div>
 
 ---
 
-##  Project Status: Ahead of Schedule
-While the current phase required Milestone 1 (Backend setup, Database Design, and JWT Authentication), I have successfully implemented the core features of **Milestones 1 through 4** to deliver a fully functional, end-to-end application.
+## 🚀 Project Status: Ahead of Schedule
+This project was developed as part of the **Infosys Internship Program**. While the initial timeline required Milestone 1, all core functionalities for **Milestones 1, 2, and 3** are **100% complete and operational**, with advanced features from Milestone 4 (PostgreSQL Migration & Reports) already implemented.
 
----
+## ✨ Key Features Implemented
 
-##  Key Features Implemented
+### 🔐 1. Secure Authentication & Role Management
+*   **Custom User Model:** Extended Django's `AbstractUser` to support roles (Student, Premium, Admin).
+*   **JWT Authentication:** Secure login/registration flow using `djangorestframework-simplejwt`.
+*   **Protected Routes:** Backend APIs and React components are strictly guarded to ensure user privacy.
 
-###  1. Secure Authentication (Milestone 1)
-*   **Custom User Model:** Extended Django's `AbstractUser` to support distinct roles (Student, Premium, Admin).
-*   **JWT Authentication:** Implemented secure token-based login/registration using `djangorestframework-simplejwt`.
-*   **Protected Routes:** Backend APIs and React frontend routes are strictly guarded, ensuring data privacy.
+### 💸 2. Expense & Income Management
+*   **Full CRUD Operations:** Users can seamlessly Add, Read, Update, and Delete financial records.
+*   **Categorization:** Expenses are categorized (Food, Travel, Education, etc.).
+*   **Data Isolation:** Backend logic ensures users can only ever access their own data using custom `get_queryset` overrides.
 
-###  2. Expense & Income Tracking (Milestone 2)
-*   **Full CRUD Operations:** Users can seamlessly Add, View, Edit, and Delete their financial records.
-*   **Categorization:** Transactions are categorized (Food, Travel, Education, etc.) for better organization.
-*   **Data Privacy:** Backend logic ensures users can only fetch their own data (`queryset = request.user.expenses.all()`).
+### 🎯 3. Budget & Savings Goals (The "Vault" Logic)
+*   **Budget Utilization Tracker:** Dynamic progress bars that change color (Green -> Orange -> Red) based on spending limits.
+*   **Savings Vault:** Users can allocate funds to specific goals. Locked funds are safely deducted from the "Available Balance" so they aren't accidentally spent.
 
-###  3. Advanced Analytics Dashboard (Milestone 3 & 4)
-*   **Interactive Charts:** Integrated **Recharts** to visualize spending habits.
-    *   *Bar Chart:* Real-time comparison of Income vs. Expenses.
-    *   *Donut Chart:* Category-wise breakdown of expenses.
+### 📊 4. Advanced Analytics Dashboard
+*   **Recharts Integration:** Real-time Bar Charts (Income vs. Expenses) and Donut Charts (Category Breakdown).
 *   **Financial Summaries:** Auto-calculated metrics for Total Income, Total Expenses, and Net Savings.
 
-###  4. Budgets & Savings Goals (Milestone 3)
-*   **Goal Tracking:** Create savings goals with target amounts and deadlines.
-*   **Dynamic Progress Bars:** Visual representation of goal completion percentages.
-*   **Monthly Budgets:** Set limits and monitor utilization.
+### 🔔 5. Smart Notifications & Email Alerts
+*   **Backend Triggers:** If an expense exceeds $500, Django automatically generates a system alert.
+*   **Real-Time Emails:** Integrated **Django SMTP** to send formatted email warnings directly to the user's registered Gmail address.
+*   **In-App Bell:** React UI fetches alerts and displays a pulsing red badge with a hover dropdown.
 
-###  5. Reports & Notifications (Milestone 4)
-*   **CSV Export:** Backend API generates and downloads a complete expense report.
-*   **Smart Alerts:** Backend logic triggers a notification automatically if an expense exceeds a certain threshold (e.g., >$500).
+### 📥 6. Export & Reporting
+*   **CSV Export:** Instant download of transaction history.
+*   **PDF Generation:** Backend utilizes `ReportLab` to generate formatted PDF expense reports.
+*   *(API ready for Excel export using `openpyxl`)*.
 
 ---
 
-##  Technology Stack
+## 🛠️ Technology Stack
 
 **Frontend:**
 *   ⚛️ React.js (Vite)
-*   🎨 Tailwind CSS (Modern Dark Mode UI)
+*   🎨 Tailwind CSS (Custom Light/Emerald theme)
 *   📈 Recharts (Data Visualization)
 *   📡 Axios (API Communication)
+*   🎯 Lucide-React (Icons)
 
-**Backend:**
+**Backend & Database:**
 *   🐍 Python & Django
 *   🛠️ Django REST Framework (DRF)
 *   🔑 SimpleJWT (Authentication)
-*   🗄️ SQLite (Local Development) / Ready for PostgreSQL
+*   🐘 **PostgreSQL** (Hosted on Supabase)
+*   📧 Django Core Mail (SMTP)
 
 ---
 
-## 📂 Project Structure
+## 📂 Project Architecture
 
 ```text
 BudgetBuddy-AI-Tool/
 │
-├── backend/            # Django REST API
-│   ├── config/         # Settings & URL routing
-│   ├── core/           # Models, Views, Serializers
-│   └── manage.py
+├── backend/                # Django REST API
+│   ├── config/             # Main settings & URLs
+│   ├── core/               # Models, Views, Serializers, Admin
+│   ├── manage.py
+│   ├── requirements.txt
+│   └── .env                # (Ignored in Git) DB credentials & Email SMTP
 │
-├── frontend/           # React Application
-│   ├── src/            # Components, App.jsx
-│   └── index.html
+├── frontend/               # React SPA Application
+│   ├── src/                # Components, App.jsx, CSS
+│   ├── public/
+│   └── package.json
 │
-├── .gitignore          # Protects sensitive/heavy files (venv, node_modules)
+├── .gitignore              # Protects venv, node_modules, and .env
 └── README.md
