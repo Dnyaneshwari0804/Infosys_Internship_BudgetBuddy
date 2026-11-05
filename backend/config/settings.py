@@ -1,10 +1,11 @@
+from pathlib import Path
+from datetime import timedelta
 import os
 import dj_database_url
 from dotenv import load_dotenv
-load_dotenv()
 
-from pathlib import Path
-from datetime import timedelta
+# Load environment variables from .env file
+load_dotenv()
 
 # ---- Paths ----
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -12,7 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # ---- Security ----
 SECRET_KEY = 'django-insecure-CHANGE-ME-LATER-FOR-PROD'
 DEBUG = True
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '*']
 
 # ---- Apps ----
 INSTALLED_APPS = [
@@ -31,7 +32,7 @@ INSTALLED_APPS = [
 
 # ---- Middleware ----
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',          # must be near the top
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -43,7 +44,7 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'config.urls'
 
-# ---- Templates (required by admin) ----
+# ---- Templates ----
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -61,20 +62,15 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-# ---- Database: SQLite for local dev (Postgres in Milestone 4) ----
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
+# ---- Database ----
 DATABASES = {
     'default': dj_database_url.config(
         default=os.getenv('DATABASE_URL'),
         conn_max_age=600
     )
 }
-# ---- Custom user model (must be set before first migrate) ----
+
+# ---- Custom user model ----
 AUTH_USER_MODEL = 'core.User'
 
 # ---- Password validation ----
@@ -93,6 +89,7 @@ USE_TZ = True
 
 # ---- Static ----
 STATIC_URL = 'static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -105,8 +102,15 @@ REST_FRAMEWORK = {
 
 SIMPLE_JWT = {'ACCESS_TOKEN_LIFETIME': timedelta(days=1)}
 
-# ---- CORS (React dev server) ----
-CORS_ALLOWED_ORIGINS = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-]
+# ---- CORS ----
+CORS_ALLOW_ALL_ORIGINS = True 
+
+# ---- Email Configuration ----
+# Change this line from 'console' to 'smtp'
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
+DEFAULT_FROM_EMAIL = os.getenv('EMAIL_HOST_USER')
