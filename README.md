@@ -1,68 +1,65 @@
 ﻿<div align="center">
 
-# 💰 BudgetBuddy 
+# 💰 BudgetBuddy
+
 ### Intelligent Student Budget Planning & Expense Management Platform
 
 [![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactjs.org/)
 [![Django](https://img.shields.io/badge/Django-092E20?style=for-the-badge&logo=django&logoColor=white)](https://www.djangoproject.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+[![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
+
+*A full-stack personal finance management platform designed to help students track expenses, manage budgets, set savings goals, and visualize their financial habits.*
 
 </div>
 
 ---
 
-## 🚀 Project Status: Ahead of Schedule
-This project was developed as part of the **Infosys Internship Program**. While the initial timeline required Milestone 1, all core functionalities for **Milestones 1, 2, and 3** are **100% complete and operational**, with advanced features from Milestone 4 (PostgreSQL Migration & Reports) already implemented.
+## 🚀 Project Status: All Milestones Complete
 
-## ✨ Key Features Implemented
+This project was developed as part of the **Infosys Internship Program**. The application is fully functional, tested, and production-ready.
 
-### 🔐 1. Secure Authentication & Role Management
-*   **Custom User Model:** Extended Django's `AbstractUser` to support roles (Student, Premium, Admin).
-*   **JWT Authentication:** Secure login/registration flow using `djangorestframework-simplejwt`.
-*   **Protected Routes:** Backend APIs and React components are strictly guarded to ensure user privacy.
+- [x] **Milestone 1:** Database Design & JWT Authentication
+- [x] **Milestone 2:** Expense & Income Management (CRUD)
+- [x] **Milestone 3:** Savings Goals, Analytics & Notifications
+- [x] **Milestone 4:** PostgreSQL Migration, Testing & Deployment
 
-### 💸 2. Expense & Income Management
-*   **Full CRUD Operations:** Users can seamlessly Add, Read, Update, and Delete financial records.
-*   **Categorization:** Expenses are categorized (Food, Travel, Education, etc.).
-*   **Data Isolation:** Backend logic ensures users can only ever access their own data using custom `get_queryset` overrides.
+---
 
-### 🎯 3. Budget & Savings Goals (The "Vault" Logic)
-*   **Budget Utilization Tracker:** Dynamic progress bars that change color (Green -> Orange -> Red) based on spending limits.
-*   **Savings Vault:** Users can allocate funds to specific goals. Locked funds are safely deducted from the "Available Balance" so they aren't accidentally spent.
+## ✨ Key Features
 
-### 📊 4. Advanced Analytics Dashboard
-*   **Recharts Integration:** Real-time Bar Charts (Income vs. Expenses) and Donut Charts (Category Breakdown).
-*   **Financial Summaries:** Auto-calculated metrics for Total Income, Total Expenses, and Net Savings.
+### 🔐 Secure Authentication
+*   **Custom User Model:** Extended Django's `AbstractUser` for role-based access (Student, Premium, Admin).
+*   **JWT Auth Flow:** Secure login/registration using `SimpleJWT`. React intercepts requests via Axios to attach Bearer tokens.
+*   **Data Isolation:** Backend querysets are strictly filtered (`request.user`) to ensure users can only access their own data.
 
-### 🔔 5. Smart Notifications & Email Alerts
-*   **Backend Triggers:** If an expense exceeds $500, Django automatically generates a system alert.
-*   **Real-Time Emails:** Integrated **Django SMTP** to send formatted email warnings directly to the user's registered Gmail address.
-*   **In-App Bell:** React UI fetches alerts and displays a pulsing red badge with a hover dropdown.
+### 💸 Core Financial Modules
+*   **Expense Tracking:** Full CRUD operations with categorization (Food, Travel, Shopping, etc.).
+*   **Income Management:** Track multiple income sources like Pocket Money, Scholarships, and Freelancing.
+*   **Budget Planning:** Set monthly spending limits with dynamic visual alerts (Safe, Warning, Danger).
+*   **Savings Vault:** Create goals (e.g., "New Laptop") and lock funds securely away from the spendable balance.
 
-### 📥 6. Export & Reporting
-*   **CSV Export:** Instant download of transaction history.
-*   **PDF Generation:** Backend utilizes `ReportLab` to generate formatted PDF expense reports.
-*   *(API ready for Excel export using `openpyxl`)*.
+### 🔔 Smart Notifications & Exports
+*   **Automated Email Alerts:** Integrated Django SMTP to send real-time email warnings if a single expense exceeds $500.
+*   **In-App Bell:** A dynamic notification dropdown for in-app alerts.
+*   **Reporting:** Backend APIs using `ReportLab` and `openpyxl` to generate and download PDF, Excel, and CSV reports.
+
+### 📊 Advanced Analytics
+*   **Interactive Dashboard:** Built with **Recharts**, featuring Bar Charts (Income vs. Expense) and Pie Charts (Category Breakdown).
+*   **Cash Flow Trends:** A Line Chart visualizing financial trends over time.
 
 ---
 
 ## 🛠️ Technology Stack
 
-**Frontend:**
-*   ⚛️ React.js (Vite)
-*   🎨 Tailwind CSS (Custom Light/Emerald theme)
-*   📈 Recharts (Data Visualization)
-*   📡 Axios (API Communication)
-*   🎯 Lucide-React (Icons)
-
-**Backend & Database:**
-*   🐍 Python & Django
-*   🛠️ Django REST Framework (DRF)
-*   🔑 SimpleJWT (Authentication)
-*   🐘 **PostgreSQL** (Hosted on Supabase)
-*   📧 Django Core Mail (SMTP)
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | React (Vite), Tailwind CSS, Axios, Recharts, Lucide Icons |
+| **Backend** | Python, Django, Django REST Framework (DRF) |
+| **Database** | PostgreSQL (Hosted on Supabase) |
+| **Auth** | JSON Web Tokens (SimpleJWT) |
+| **Testing** | Django `APITestCase` (Automated API testing) |
 
 ---
 
@@ -73,15 +70,13 @@ BudgetBuddy-AI-Tool/
 │
 ├── backend/                # Django REST API
 │   ├── config/             # Main settings & URLs
-│   ├── core/               # Models, Views, Serializers, Admin
+│   ├── core/               # Models, Views, Serializers, Tests
 │   ├── manage.py
-│   ├── requirements.txt
-│   └── .env                # (Ignored in Git) DB credentials & Email SMTP
+│   └── requirements.txt
 │
 ├── frontend/               # React SPA Application
-│   ├── src/                # Components, App.jsx, CSS
-│   ├── public/
+│   ├── src/                # Components, App.jsx, Tailwind config
 │   └── package.json
 │
-├── .gitignore              # Protects venv, node_modules, and .env
+├── .gitignore              # Protects venv, node_modules, .env
 └── README.md
