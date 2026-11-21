@@ -11,11 +11,26 @@ class ProfileSerializer(serializers.ModelSerializer):
         fields = ('monthly_income', 'currency', 'preferences')
 
 class UserSerializer(serializers.ModelSerializer):
-    profile = ProfileSerializer(read_only=True)
+    profile = ProfileSerializer(required=False) # Changed to allow updates
 
     class Meta:
         model = User
         fields = ('id', 'username', 'email', 'role', 'profile')
+
+    def update(self, instance, validated_data):
+        # Handle nested profile update
+        profile_data = validated_data.pop('profile', None)
+        if profile_data:
+            profile = instance.profile
+            profile.monthly_income = profile_data.get('monthly_income', profile.monthly_income)
+            profile.currency = profile_data.get('currency', profile.currency)
+            profile.save()
+        
+        # Update User fields
+        instance.username = validated_data.get('username', instance.username)
+        instance.email = validated_data.get('email', instance.email)
+        instance.save()
+        return instance
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)
