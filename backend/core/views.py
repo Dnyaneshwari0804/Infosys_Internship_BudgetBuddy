@@ -7,71 +7,111 @@ from django.db.models import Sum
 from django.db.models.functions import TruncMonth
 from django.core.mail import send_mail
 from django.conf import settings
+from datetime import date
 import csv
 from reportlab.pdfgen import canvas
 from openpyxl import Workbook
 
-from .models import User, Expense, Income, Budget, SavingsGoal, Notification
-from .serializers import (
-    RegisterSerializer, UserSerializer, ExpenseSerializer, 
-    IncomeSerializer, BudgetSerializer, SavingsGoalSerializer, NotificationSerializer
-)
+from .models import User, Expense, Income, Budget, SavingsGoal, Notification, Debt
+from .serializers import *
 
 # --- Auth Views ---
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
-    permission_classes = [AllowAny] # Publicly accessible
+    permission_classes = [AllowAny]
 
 class MeView(generics.RetrieveUpdateAPIView):
     serializer_class = UserSerializer
-    permission_classes = [IsAuthenticated] # Secured
-    def get_object(self):
-        return self.request.user
+    permission_classes = [IsAuthenticated]
+    def get_object(self): return self.request.user
 
-# --- Dashboard Analytics APIs ---
-class DashboardStatsView(APIView):
-    permission_classes = [IsAuthenticated] # Secured
+# --- AI & Dashboard APIs ---
+class AIInsightsView(APIView):
+    permission_classes = [IsAuthenticated]
     def get(self, request):
+        expenses = request.user.expenses.all()
+        if not expenses.exists():
+            return Response({"insight": "🤖 AI Tip: Start logging your expenses so I can analyze your spending habits!"})
+        top_category = expenses.values('category').annotate(total=Sum('amount')).order_by('-total').first()
+        total_spent = expenses.aggregate(Sum('amount'))['amount__sum']
+        category_name = top_category['category'].capitalize()
+        percentage = (top_category['total'] / total_spent) * 100
+        insight_text = f"🤖 AI Tip: You spent {percentage:.1f}% of your total expenses on {category_name}. "
+        if percentage > 40:
+            insight_text += f"Try limiting your {category_name.lower()} expenses to save more money!"
+        else:
+            insight_text += "Great job keeping your spending balanced across categories!"
+        return Response({"insight": insight_text})
+
+class DashboardStatsView(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        # Auto-generate Recurring Expenses
+        today = date.today()
+        recurring_expenses = request.user.expenses.filter(is_recurring=True, recurring_day=today.day)
+        for exp in recurring_expenses:
+            if "(Recurring)" in exp.description: continue
+            exists = request.user.expenses.filter(category=exp.category, amount=exp.amount, date__year=today.year, date__month=today.month, description__contains="(Recurring)").exists()
+            if not exists:
+                Expense.objects.create(user=request.user, category=exp.category, amount=exp.amount, description=f"{exp.description} (Recurring)", date=today, is_recurring=True, recurring_day=today.day)
+        
         total_income = request.user.incomes.aggregate(Sum('amount'))['amount__sum'] or 0
         total_expense = request.user.expenses.aggregate(Sum('amount'))['amount__sum'] or 0
         savings = float(total_income) - float(total_expense)
-        return Response({'income': float(total_income), 'expense': float(total_expense), 'savings': savings})
+        
+        # --- NEW: FINANCIAL HEALTH SCORE ---
+        health_score = 50 # Base score
+        if total_income > 0:
+            savings_rate = (savings / float(total_income)) * 100
+            if savings_rate >= 20: health_score = 90
+            elif savings_rate >= 10: health_score = 70
+            elif savings_rate >= 0: health_score = 50
+            else: health_score = 20 # Spent more than earned
+            
+        current_month = today.strftime('%Y-%m')
+        budget = request.user.budgets.filter(month=current_month).first()
+        if budget:
+            if float(total_expense) <= float(budget.total_amount):
+                health_score = min(100, health_score + 10) # Bonus for staying under budget
+            else:
+                health_score = max(0, health_score - 20) # Penalty for overspending
+
+        return Response({
+            'income': float(total_income), 'expense': float(total_expense), 
+            'savings': savings, 'health_score': health_score
+        })
 
 class MonthlyTrendsView(APIView):
-    permission_classes = [IsAuthenticated] # Secured
+    permission_classes = [IsAuthenticated]
     def get(self, request):
         expenses_by_month = request.user.expenses.annotate(month=TruncMonth('date')).values('month').annotate(total=Sum('amount')).order_by('month')
         incomes_by_month = request.user.incomes.annotate(month=TruncMonth('date')).values('month').annotate(total=Sum('amount')).order_by('month')
-        
         data_dict = {}
         for inc in incomes_by_month:
             m = inc['month'].strftime('%b %Y')
             if m not in data_dict: data_dict[m] = {'month': m, 'Income': 0, 'Expense': 0}
             data_dict[m]['Income'] += float(inc['total'])
-        
         for exp in expenses_by_month:
             m = exp['month'].strftime('%b %Y')
             if m not in data_dict: data_dict[m] = {'month': m, 'Income': 0, 'Expense': 0}
             data_dict[m]['Expense'] += float(exp['total'])
-            
         sorted_data = [data_dict[k] for k in sorted(data_dict.keys(), key=lambda x: list(data_dict.keys()).index(x))]
         return Response(sorted_data)
 
 # --- Export Views ---
 class ExportCSVView(APIView):
-    permission_classes = [IsAuthenticated] # Secured
+    permission_classes = [IsAuthenticated]
     def get(self, request):
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = 'attachment; filename="my_expenses.csv"'
         writer = csv.writer(response)
         writer.writerow(['Date', 'Category', 'Amount', 'Description'])
-        for exp in request.user.expenses.all():
-            writer.writerow([exp.date, exp.category, exp.amount, exp.description])
+        for exp in request.user.expenses.all(): writer.writerow([exp.date, exp.category, exp.amount, exp.description])
         return response
 
 class ExportPDFView(APIView):
-    permission_classes = [IsAuthenticated] # Secured
+    permission_classes = [IsAuthenticated]
     def get(self, request):
         response = HttpResponse(content_type='application/pdf')
         response['Content-Disposition'] = 'attachment; filename="expenses_report.pdf"'
@@ -88,34 +128,32 @@ class ExportPDFView(APIView):
         return response
 
 class ExportExcelView(APIView):
-    permission_classes = [IsAuthenticated] # Secured
+    permission_classes = [IsAuthenticated]
     def get(self, request):
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition'] = 'attachment; filename="expenses_report.xlsx"'
         wb = Workbook(); ws = wb.active; ws.title = "Expenses"
         ws.append(['Date', 'Category', 'Amount', 'Description'])
-        for exp in request.user.expenses.all():
-            ws.append([str(exp.date), exp.category, float(exp.amount), exp.description])
+        for exp in request.user.expenses.all(): ws.append([str(exp.date), exp.category, float(exp.amount), exp.description])
         wb.save(response)
         return response
 
-# --- Reset Data View ---
 class ClearDataView(APIView):
-    permission_classes = [IsAuthenticated] # Secured
+    permission_classes = [IsAuthenticated]
     def post(self, request):
         request.user.expenses.all().delete()
         request.user.incomes.all().delete()
         request.user.budgets.all().delete()
         request.user.goals.all().delete()
         request.user.notifications.all().delete()
+        request.user.debts.all().delete()
         return Response({"message": "All data cleared successfully"}, status=status.HTTP_200_OK)
 
 # --- Core Views ---
 class ExpenseViewSet(viewsets.ModelViewSet):
     serializer_class = ExpenseSerializer
-    permission_classes = [IsAuthenticated] # Secured
-    def get_queryset(self): 
-        return self.request.user.expenses.all()
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self): return self.request.user.expenses.all()
     def perform_create(self, serializer):
         expense = serializer.save(user=self.request.user)
         if float(expense.amount) > 500:
@@ -128,30 +166,29 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 
 class IncomeViewSet(viewsets.ModelViewSet):
     serializer_class = IncomeSerializer
-    permission_classes = [IsAuthenticated] # Secured
-    def get_queryset(self): 
-        return self.request.user.incomes.all()
-    def perform_create(self, serializer): 
-        serializer.save(user=self.request.user)
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self): return self.request.user.incomes.all()
+    def perform_create(self, serializer): serializer.save(user=self.request.user)
 
 class BudgetViewSet(viewsets.ModelViewSet):
     serializer_class = BudgetSerializer
-    permission_classes = [IsAuthenticated] # Secured
-    def get_queryset(self): 
-        return self.request.user.budgets.all()
-    def perform_create(self, serializer): 
-        serializer.save(user=self.request.user)
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self): return self.request.user.budgets.all()
+    def perform_create(self, serializer): serializer.save(user=self.request.user)
 
 class SavingsGoalViewSet(viewsets.ModelViewSet):
     serializer_class = SavingsGoalSerializer
-    permission_classes = [IsAuthenticated] # Secured
-    def get_queryset(self): 
-        return self.request.user.goals.all()
-    def perform_create(self, serializer): 
-        serializer.save(user=self.request.user)
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self): return self.request.user.goals.all()
+    def perform_create(self, serializer): serializer.save(user=self.request.user)
 
 class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = NotificationSerializer
-    permission_classes = [IsAuthenticated] # Secured
-    def get_queryset(self): 
-        return self.request.user.notifications.all()
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self): return self.request.user.notifications.all()
+
+class DebtViewSet(viewsets.ModelViewSet):
+    serializer_class = DebtSerializer
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self): return self.request.user.debts.all()
+    def perform_create(self, serializer): serializer.save(user=self.request.user)
