@@ -4,16 +4,17 @@ import os
 import dj_database_url
 from dotenv import load_dotenv
 
-# Load environment variables
+# Load environment variables from .env file
 load_dotenv()
 
 # ---- Paths ----
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ---- Security ----
+# It's best to set this in your Vercel Environment Variables
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-CHANGE-ME-LATER-FOR-PROD')
-DEBUG = False  # Turn off Debug for production
-ALLOWED_HOSTS = ['*'] # Allow all hosts for Render
+DEBUG = False  # MUST be False for production
+ALLOWED_HOSTS = ['*']  # Allows Vercel/Render to connect
 
 # ---- Apps ----
 INSTALLED_APPS = [
@@ -23,16 +24,18 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # Third-party
     'rest_framework',
     'corsheaders',
+    # Local
     'core',
 ]
 
 # ---- Middleware ----
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
+    'corsheaders.middleware.CorsMiddleware', # Must be at the top
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware', # <-- NEW: For production static files
+    'whitenoise.middleware.WhiteNoiseMiddleware', # For serving static files in production
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -62,6 +65,7 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # ---- Database ----
+# This uses the DATABASE_URL environment variable (Supabase connection string)
 DATABASES = {
     'default': dj_database_url.config(
         default=os.getenv('DATABASE_URL'),
@@ -86,10 +90,19 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
-# ---- Static Files ----
+# ---- Static Files (WhiteNoise Configuration) ----
 STATIC_URL = 'static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles') # <-- NEW
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage' # <-- NEW
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+
+# Modern Django (4.2+) way to configure WhiteNoise
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -103,7 +116,9 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {'ACCESS_TOKEN_LIFETIME': timedelta(days=1)}
 
 # ---- CORS ----
-CORS_ALLOW_ALL_ORIGINS = True # Allows your Vercel frontend to connect
+# For production, it's safer to specify your exact frontend URL:
+# CORS_ALLOWED_ORIGINS = ["https://your-frontend-url.vercel.app"]
+CORS_ALLOW_ALL_ORIGINS = True # Keeping this True for now so you don't face connection errors.
 
 # ---- Email Configuration ----
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
