@@ -11,10 +11,14 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ---- Security ----
-# It's best to set this in your Vercel Environment Variables
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-CHANGE-ME-LATER-FOR-PROD')
 DEBUG = False  # MUST be False for production
-ALLOWED_HOSTS = ['*']  # Allows Vercel/Render to connect
+
+# Allow Vercel domains, plus localhost for local testing
+ALLOWED_HOSTS = ['.vercel.app', '127.0.0.1', 'localhost']
+
+# Required for POST requests (Login, Register, Add Expense) to work on Vercel
+CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
 
 # ---- Apps ----
 INSTALLED_APPS = [
@@ -65,11 +69,12 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # ---- Database ----
-# This uses the DATABASE_URL environment variable (Supabase connection string)
+# Uses DATABASE_URL from Vercel Environment Variables (Supabase connection string)
 DATABASES = {
     'default': dj_database_url.config(
         default=os.getenv('DATABASE_URL'),
-        conn_max_age=600
+        conn_max_age=600,
+        conn_health_checks=True,
     )
 }
 
@@ -116,9 +121,8 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {'ACCESS_TOKEN_LIFETIME': timedelta(days=1)}
 
 # ---- CORS ----
-# For production, it's safer to specify your exact frontend URL:
-# CORS_ALLOWED_ORIGINS = ["https://your-frontend-url.vercel.app"]
-CORS_ALLOW_ALL_ORIGINS = True # Keeping this True for now so you don't face connection errors.
+# Allows your Vercel frontend to connect to the backend
+CORS_ALLOW_ALL_ORIGINS = True 
 
 # ---- Email Configuration ----
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
