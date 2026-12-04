@@ -44,6 +44,7 @@ export default function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   
   const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false); // NEW: Stops double clicking
   const [authLoading, setAuthLoading] = useState(false);
   const [expenseLoading, setExpenseLoading] = useState(false);
   
@@ -68,7 +69,6 @@ export default function App() {
   const [goalForm, setGoalForm] = useState({ name: "", target_amount: "", saved_amount: "" });
   const [debtForm, setDebtForm] = useState({ person_name: "", amount: "", description: "" });
 
-  // THEME TOGGLE LOGIC
   useEffect(() => {
     if (isDark) {
       document.documentElement.classList.add("dark");
@@ -81,6 +81,7 @@ export default function App() {
 
   const authHeaders = useMemo(() => ({
     headers: { Authorization: `Bearer ${token}` },
+    timeout: 60000, // 60 seconds timeout for all requests
   }), [token]);
 
   const logout = () => {
@@ -127,7 +128,6 @@ export default function App() {
 
     try {
       const endpoint = authMode === "login" ? "token/" : "register/";
-      // 60 second timeout because Render free tier takes ~50s to wake up
       const response = await axios.post(`${API}/${endpoint}`, {
         email: email, username: email, password: password,
       }, { timeout: 60000 });
@@ -152,6 +152,7 @@ export default function App() {
   const handleAddExpense = async (e) => {
     e.preventDefault();
     if (!expForm.amount || Number(expForm.amount) <= 0) return setError("Please enter a valid amount.");
+    if (expenseLoading) return; // Prevent double click
 
     setExpenseLoading(true);
     setError("");
@@ -166,7 +167,7 @@ export default function App() {
 
       await axios.post(`${API}/expenses/`, expenseData, {
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        timeout: 90000, // 90 seconds to allow for backend email attempts
+        timeout: 90000,
       });
 
       setExpForm({ category: "food", amount: "", description: "", is_recurring: false, recurring_day: "" });
@@ -178,11 +179,58 @@ export default function App() {
     }
   };
 
-  const handleAddIncome = async (e) => { e.preventDefault(); setLoading(true); try { await axios.post(`${API}/incomes/`, { ...incomeForm, amount: Number(incomeForm.amount) }, authHeaders); setIncomeForm({ source: "Salary", amount: "", description: "" }); await refreshData(); } catch (err) { setError(getError(err)); } finally { setLoading(false); } };
-  const handleAddBudget = async (e) => { e.preventDefault(); setLoading(true); try { await axios.post(`${API}/budgets/`, { category: budgetForm.category, amount: Number(budgetForm.amount) }, authHeaders); setBudgetForm({ category: "food", amount: "" }); await refreshData(); } catch (err) { setError(getError(err)); } finally { setLoading(false); } };
-  const handleAddGoal = async (e) => { e.preventDefault(); setLoading(true); try { await axios.post(`${API}/goals/`, { name: goalForm.name, target_amount: Number(goalForm.target_amount), saved_amount: Number(goalForm.saved_amount) || 0 }, authHeaders); setGoalForm({ name: "", target_amount: "", saved_amount: "" }); await refreshData(); } catch (err) { setError(getError(err)); } finally { setLoading(false); } };
-  const handleAddDebt = async (e) => { e.preventDefault(); setLoading(true); try { await axios.post(`${API}/debts/`, { person_name: debtForm.person_name, amount: Number(debtForm.amount), description: debtForm.description }, authHeaders); setDebtForm({ person_name: "", amount: "", description: "" }); await refreshData(); } catch (err) { setError(getError(err)); } finally { setLoading(false); } };
-  const handleDelete = async (type, id) => { if (!window.confirm("Delete this record?")) return; try { await axios.delete(`${API}/${type}/${id}/`, authHeaders); await refreshData(); } catch (err) { setError(getError(err)); } };
+  // Updated functions with loading states to prevent duplicates
+  const handleAddIncome = async (e) => { 
+    e.preventDefault(); 
+    if (actionLoading) return;
+    setActionLoading(true); 
+    try { 
+      await axios.post(`${API}/incomes/`, { ...incomeForm, amount: Number(incomeForm.amount) }, authHeaders); 
+      setIncomeForm({ source: "Salary", amount: "", description: "" }); 
+      await refreshData(); 
+    } catch (err) { setError(getError(err)); } finally { setActionLoading(false); } 
+  };
+
+  const handleAddBudget = async (e) => { 
+    e.preventDefault(); 
+    if (actionLoading) return;
+    setActionLoading(true); 
+    try { 
+      await axios.post(`${API}/budgets/`, { category: budgetForm.category, amount: Number(budgetForm.amount) }, authHeaders); 
+      setBudgetForm({ category: "food", amount: "" }); 
+      await refreshData(); 
+    } catch (err) { setError(getError(err)); } finally { setActionLoading(false); } 
+  };
+
+  const handleAddGoal = async (e) => { 
+    e.preventDefault(); 
+    if (actionLoading) return;
+    setActionLoading(true); 
+    try { 
+      await axios.post(`${API}/goals/`, { name: goalForm.name, target_amount: Number(goalForm.target_amount), saved_amount: Number(goalForm.saved_amount) || 0 }, authHeaders); 
+      setGoalForm({ name: "", target_amount: "", saved_amount: "" }); 
+      await refreshData(); 
+    } catch (err) { setError(getError(err)); } finally { setActionLoading(false); } 
+  };
+
+  const handleAddDebt = async (e) => { 
+    e.preventDefault(); 
+    if (actionLoading) return;
+    setActionLoading(true); 
+    try { 
+      await axios.post(`${API}/debts/`, { person_name: debtForm.person_name, amount: Number(debtForm.amount), description: debtForm.description }, authHeaders); 
+      setDebtForm({ person_name: "", amount: "", description: "" }); 
+      await refreshData(); 
+    } catch (err) { setError(getError(err)); } finally { setActionLoading(false); } 
+  };
+
+  const handleDelete = async (type, id) => { 
+    if (!window.confirm("Delete this record?")) return; 
+    try { 
+      await axios.delete(`${API}/${type}/${id}/`, authHeaders); 
+      await refreshData(); 
+    } catch (err) { setError(getError(err)); } 
+  };
 
   const totalExpenses = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const totalIncome = incomes.reduce((sum, item) => sum + Number(item.amount || 0), 0);
@@ -194,7 +242,6 @@ export default function App() {
       return acc;
     }, {}));
 
-  // UI HELPERS (Ensured dark classes are present)
   const cardClass = "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 transition-colors duration-300";
   const inputClass = "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white transition-colors duration-300";
   const buttonClass = "flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50";
@@ -224,7 +271,6 @@ export default function App() {
     </div>
   );
 
-  // LOGIN SCREEN
   if (!token) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-gray-100 p-4 dark:bg-gray-950 transition-colors duration-300">
@@ -257,7 +303,6 @@ export default function App() {
     );
   }
 
-  // DASHBOARD
   const renderDashboard = () => (
     <div className="space-y-6">
       <div><h2 className="text-2xl font-bold sm:text-3xl text-gray-900 dark:text-white">Dashboard</h2><p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Your financial overview at a glance.</p></div>
@@ -312,8 +357,8 @@ export default function App() {
               <div className="sm:col-span-2">{field("Description", incomeForm.description, (v) => setIncomeForm({ ...incomeForm, description: v }), "Details")}</div>
             </>
           )}
-          <button className={`${buttonClass} sm:col-span-2`} disabled={isExpense ? expenseLoading : loading}>
-            {isExpense && expenseLoading ? <><Loader2 className="animate-spin" size={18}/> Adding...</> : <><Plus size={18} /> Add {isExpense ? "Expense" : "Income"}</>}
+          <button className={`${buttonClass} sm:col-span-2`} disabled={isExpense ? expenseLoading : actionLoading}>
+            {isExpense ? (expenseLoading ? <><Loader2 className="animate-spin" size={18}/> Adding...</> : <><Plus size={18} /> Add Expense</>) : (actionLoading ? <><Loader2 className="animate-spin" size={18}/> Adding...</> : <><Plus size={18} /> Add Income</>)}
           </button>
         </form>
         <div className={cardClass}><h3 className="mb-4 font-bold text-gray-900 dark:text-white">Transaction History</h3>{recordList(items, type, isExpense ? "description" : "source")}</div>
@@ -321,9 +366,11 @@ export default function App() {
     );
   };
 
-  const renderBudgets = () => ( <div className="space-y-5"><h2 className="text-2xl font-bold text-gray-900 dark:text-white">Monthly Budgets</h2><form onSubmit={handleAddBudget} className={`${cardClass} grid gap-4 sm:grid-cols-2`}><label className="space-y-2"><span className="text-sm text-gray-600 dark:text-gray-300">Category</span><select className={inputClass} value={budgetForm.category} onChange={(e) => setBudgetForm({ ...budgetForm, category: e.target.value })}>{["food", "travel", "shopping", "education", "entertainment", "other"].map((x) => <option key={x}>{x}</option>)}</select></label>{field("Limit", budgetForm.amount, (v) => setBudgetForm({ ...budgetForm, amount: v }), "Budget amount", "number")}<button className={`${buttonClass} sm:col-span-2`} disabled={loading}><Plus size={18} /> Add Budget</button></form><div className="grid gap-4 md:grid-cols-2">{budgets.map((item) => { const spent = expenses.filter((e) => e.category === item.category).reduce((sum, e) => sum + Number(e.amount || 0), 0); const limit = Number(item.amount || item.limit || 0); const percent = limit ? Math.min((spent / limit) * 100, 100) : 0; return ( <div className={cardClass} key={item.id}><div className="flex justify-between"><h3 className="font-bold capitalize text-gray-900 dark:text-white">{item.category}</h3><button onClick={() => handleDelete("budgets", item.id)} className="text-red-500"><Trash2 size={18} /></button></div><p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{money(spent)} spent of {money(limit)}</p><div className="mt-3 h-3 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"><div className={`h-full rounded-full ${percent >= 100 ? "bg-red-500" : "bg-indigo-500"}`} style={{ width: `${percent}%` }} /></div><p className="mt-2 text-right text-xs text-gray-500 dark:text-gray-400">{percent.toFixed(0)}% used</p></div> ); })}</div></div> );
-  const renderGoals = () => ( <div className="space-y-5"><h2 className="text-2xl font-bold text-gray-900 dark:text-white">Savings Goals</h2><form onSubmit={handleAddGoal} className={`${cardClass} grid gap-4 sm:grid-cols-2`}>{field("Goal Name", goalForm.name, (v) => setGoalForm({ ...goalForm, name: v }), "New laptop")}{field("Target Amount", goalForm.target_amount, (v) => setGoalForm({ ...goalForm, target_amount: v }), "Target", "number")}{field("Saved Amount", goalForm.saved_amount, (v) => setGoalForm({ ...goalForm, saved_amount: v }), "Already saved", "number")}<button className={`${buttonClass} sm:col-span-2`} disabled={loading}><Plus size={18} /> Add Goal</button></form><div className="grid gap-4 md:grid-cols-2">{goals.map((goal) => { const target = Number(goal.target_amount || goal.target || 0); const saved = Number(goal.saved_amount || goal.current_amount || 0); const percent = target ? Math.min(saved / target * 100, 100) : 0; return ( <div className={cardClass} key={goal.id}><div className="flex justify-between"><h3 className="font-bold text-gray-900 dark:text-white">{goal.name}</h3><button onClick={() => handleDelete("goals", goal.id)} className="text-red-500"><Trash2 size={18} /></button></div><p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{money(saved)} saved / {money(target)}</p><div className="mt-3 h-3 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"><div className="h-full rounded-full bg-green-500" style={{ width: `${percent}%` }} /></div><p className="mt-2 text-right text-xs text-gray-500 dark:text-gray-400">{percent.toFixed(0)}% complete</p></div> ); })}</div></div> );
-  const renderDebts = () => ( <div className="space-y-5"><h2 className="text-2xl font-bold text-gray-900 dark:text-white">Debt Tracker</h2><form onSubmit={handleAddDebt} className={`${cardClass} grid gap-4 sm:grid-cols-2`}>{field("Person / Description", debtForm.person_name, (v) => setDebtForm({ ...debtForm, person_name: v }), "Person name")}{field("Amount", debtForm.amount, (v) => setDebtForm({ ...debtForm, amount: v }), "Amount", "number")}<div className="sm:col-span-2">{field("Details", debtForm.description, (v) => setDebtForm({ ...debtForm, description: v }), "Debt details")}</div><button className={`${buttonClass} sm:col-span-2`} disabled={loading}><Plus size={18} /> Add Debt</button></form><div className={cardClass}>{recordList(debts, "debts", "person_name")}</div></div> );
+  const renderBudgets = () => ( <div className="space-y-5"><h2 className="text-2xl font-bold text-gray-900 dark:text-white">Monthly Budgets</h2><form onSubmit={handleAddBudget} className={`${cardClass} grid gap-4 sm:grid-cols-2`}><label className="space-y-2"><span className="text-sm text-gray-600 dark:text-gray-300">Category</span><select className={inputClass} value={budgetForm.category} onChange={(e) => setBudgetForm({ ...budgetForm, category: e.target.value })}>{["food", "travel", "shopping", "education", "entertainment", "other"].map((x) => <option key={x}>{x}</option>)}</select></label>{field("Limit", budgetForm.amount, (v) => setBudgetForm({ ...budgetForm, amount: v }), "Budget amount", "number")}<button className={`${buttonClass} sm:col-span-2`} disabled={actionLoading}>{actionLoading ? <Loader2 className="animate-spin" size={18}/> : <Plus size={18} />} Add Budget</button></form><div className="grid gap-4 md:grid-cols-2">{budgets.map((item) => { const spent = expenses.filter((e) => e.category === item.category).reduce((sum, e) => sum + Number(e.amount || 0), 0); const limit = Number(item.amount || item.limit || 0); const percent = limit ? Math.min((spent / limit) * 100, 100) : 0; return ( <div className={cardClass} key={item.id}><div className="flex justify-between"><h3 className="font-bold capitalize text-gray-900 dark:text-white">{item.category}</h3><button onClick={() => handleDelete("budgets", item.id)} className="text-red-500"><Trash2 size={18} /></button></div><p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{money(spent)} spent of {money(limit)}</p><div className="mt-3 h-3 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"><div className={`h-full rounded-full ${percent >= 100 ? "bg-red-500" : "bg-indigo-500"}`} style={{ width: `${percent}%` }} /></div><p className="mt-2 text-right text-xs text-gray-500 dark:text-gray-400">{percent.toFixed(0)}% used</p></div> ); })}</div></div> );
+  
+  const renderGoals = () => ( <div className="space-y-5"><h2 className="text-2xl font-bold text-gray-900 dark:text-white">Savings Goals</h2><form onSubmit={handleAddGoal} className={`${cardClass} grid gap-4 sm:grid-cols-2`}>{field("Goal Name", goalForm.name, (v) => setGoalForm({ ...goalForm, name: v }), "New laptop")}{field("Target Amount", goalForm.target_amount, (v) => setGoalForm({ ...goalForm, target_amount: v }), "Target", "number")}{field("Saved Amount", goalForm.saved_amount, (v) => setGoalForm({ ...goalForm, saved_amount: v }), "Already saved", "number")}<button className={`${buttonClass} sm:col-span-2`} disabled={actionLoading}>{actionLoading ? <Loader2 className="animate-spin" size={18}/> : <Plus size={18} />} Add Goal</button></form><div className="grid gap-4 md:grid-cols-2">{goals.map((goal) => { const target = Number(goal.target_amount || goal.target || 0); const saved = Number(goal.saved_amount || goal.current_amount || 0); const percent = target ? Math.min(saved / target * 100, 100) : 0; return ( <div className={cardClass} key={goal.id}><div className="flex justify-between"><h3 className="font-bold text-gray-900 dark:text-white">{goal.name}</h3><button onClick={() => handleDelete("goals", goal.id)} className="text-red-500"><Trash2 size={18} /></button></div><p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{money(saved)} saved / {money(target)}</p><div className="mt-3 h-3 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"><div className="h-full rounded-full bg-green-500" style={{ width: `${percent}%` }} /></div><p className="mt-2 text-right text-xs text-gray-500 dark:text-gray-400">{percent.toFixed(0)}% complete</p></div> ); })}</div></div> );
+  
+  const renderDebts = () => ( <div className="space-y-5"><h2 className="text-2xl font-bold text-gray-900 dark:text-white">Debt Tracker</h2><form onSubmit={handleAddDebt} className={`${cardClass} grid gap-4 sm:grid-cols-2`}>{field("Person / Description", debtForm.person_name, (v) => setDebtForm({ ...debtForm, person_name: v }), "Person name")}{field("Amount", debtForm.amount, (v) => setDebtForm({ ...debtForm, amount: v }), "Amount", "number")}<div className="sm:col-span-2">{field("Details", debtForm.description, (v) => setDebtForm({ ...debtForm, description: v }), "Debt details")}</div><button className={`${buttonClass} sm:col-span-2`} disabled={actionLoading}>{actionLoading ? <Loader2 className="animate-spin" size={18}/> : <Plus size={18} />} Add Debt</button></form><div className={cardClass}>{recordList(debts, "debts", "person_name")}</div></div> );
 
   const currentPage = { dashboard: renderDashboard, expenses: () => renderTransactions("expenses"), income: () => renderTransactions("income"), budgets: renderBudgets, goals: renderGoals, debts: renderDebts }[activeTab] || renderDashboard;
 
@@ -351,7 +398,6 @@ export default function App() {
             <div className="flex items-center gap-2">
               <button onClick={refreshData} className="rounded-xl p-2 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400"><RefreshCw size={19} className={loading ? "animate-spin" : ""} /></button>
               
-              {/* THEME TOGGLE BUTTON */}
               <button onClick={() => setIsDark(!isDark)} className="rounded-xl border border-gray-200 p-2 hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800 text-gray-900 dark:text-white" title="Toggle Theme">
                 {isDark ? <Sun size={19} /> : <Moon size={19} />}
               </button>
