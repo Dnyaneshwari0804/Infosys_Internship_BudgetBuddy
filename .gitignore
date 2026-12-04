@@ -3,9 +3,19 @@ venv/
 __pycache__/
 *.pyc
 db.sqlite3
+
+# Environment variables
 .env
+.env.*
+!.env.example
 
 # React / Node
 node_modules/
 dist/
 .vite/
+
+# Vercel
+.vercel/
+
+# IDE
+.vscode/
