@@ -6,7 +6,6 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Legend, LineChart, Line
 } from 'recharts'
-
 import {
   LayoutDashboard, Wallet, TrendingUp, Target,
   PieChart as PieIcon, LogOut, Download, Bell,
@@ -31,7 +30,9 @@ const getErrorMessage = (error) => {
 
   if (data && typeof data === 'object') {
     return Object.entries(data)
-      .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
+      .map(([key, value]) =>
+        `${key}: ${Array.isArray(value) ? value.join(', ') : value}`
+      )
       .join('\n')
   }
 
@@ -41,6 +42,15 @@ const getErrorMessage = (error) => {
 
   return error.message || 'Something went wrong. Please try again.'
 }
+
+// Supports both normal arrays and paginated API responses.
+const getList = (data) => {
+  if (Array.isArray(data)) return data
+  if (Array.isArray(data?.results)) return data.results
+  return []
+}
+
+const money = (value) => `₹${Number(value || 0).toFixed(2)}`
 
 export default function App() {
   // AUTHENTICATION
@@ -80,7 +90,7 @@ export default function App() {
   const [debts, setDebts] = useState([])
   const [aiInsight, setAiInsight] = useState('')
 
-  // FORM DATA
+  // FORMS
   const [expForm, setExpForm] = useState({
     category: 'food',
     amount: '',
@@ -116,7 +126,7 @@ export default function App() {
     type: 'lent'
   })
 
-  // ACTION LOADING
+  // BUTTON LOADING STATES
   const [expenseLoading, setExpenseLoading] = useState(false)
   const [incomeLoading, setIncomeLoading] = useState(false)
   const [debtLoading, setDebtLoading] = useState(false)
@@ -146,6 +156,7 @@ export default function App() {
     localStorage.removeItem('token')
     setToken(null)
     setMe(null)
+
     setExpenses([])
     setIncomes([])
     setGoals([])
@@ -154,6 +165,7 @@ export default function App() {
     setTrends([])
     setDebts([])
     setAiInsight('')
+
     setStats({
       income: 0,
       expense: 0,
@@ -162,7 +174,7 @@ export default function App() {
     })
   }, [])
 
-  // REFRESH ALL DASHBOARD DATA
+  // REFRESH DASHBOARD DATA
   const refreshData = useCallback(async () => {
     if (!token) return
 
@@ -181,15 +193,17 @@ export default function App() {
     const results = await Promise.allSettled(requests)
 
     const setters = [
-      setStats,
-      setExpenses,
-      setIncomes,
-      setGoals,
-      setBudgets,
-      setNotifications,
-      setTrends,
-      setDebts,
-      (data) => setAiInsight(data.insight || '')
+      data => setStats(data || {}),
+      data => setExpenses(getList(data)),
+      data => setIncomes(getList(data)),
+      data => setGoals(getList(data)),
+      data => setBudgets(getList(data)),
+      data => setNotifications(getList(data)),
+      data => setTrends(getList(data)),
+      data => setDebts(getList(data)),
+      data => setAiInsight(
+        typeof data === 'string' ? data : data?.insight || ''
+      )
     ]
 
     const names = [
@@ -204,6 +218,8 @@ export default function App() {
       'AI insights'
     ]
 
+    let unauthorized = false
+
     results.forEach((result, index) => {
       if (result.status === 'fulfilled') {
         setters[index](result.value.data)
@@ -214,11 +230,13 @@ export default function App() {
         )
 
         if (result.reason?.response?.status === 401) {
-          logout()
+          unauthorized = true
         }
       }
     })
-  }, [token, authHeaders.headers.Authorization, logout])
+
+    if (unauthorized) logout()
+  }, [token, logout])
 
   // LOAD USER AFTER LOGIN OR PAGE REFRESH
   useEffect(() => {
@@ -227,6 +245,7 @@ export default function App() {
     const loadApp = async () => {
       if (!token) {
         setMe(null)
+        setAppLoading(false)
         return
       }
 
@@ -234,7 +253,9 @@ export default function App() {
 
       try {
         const response = await axios.get(`${API}/me/`, {
-          ...authHeaders,
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
           timeout: 60000
         })
 
@@ -256,7 +277,7 @@ export default function App() {
           logout()
         } else {
           alert(
-            'Unable to load your account. Please refresh the page and try again.\n' +
+            'Unable to load your account. Please refresh and try again.\n' +
             getErrorMessage(error)
           )
         }
@@ -270,7 +291,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [token])
+  }, [token, refreshData, logout])
 
   // LOGIN AND REGISTRATION
   const submitAuth = async (e) => {
@@ -304,8 +325,14 @@ export default function App() {
         }
       )
 
-      localStorage.setItem('token', response.data.access)
-      setToken(response.data.access)
+      const newToken = response.data.access
+
+      if (!newToken) {
+        throw new Error('The server did not return an access token.')
+      }
+
+      localStorage.setItem('token', newToken)
+      setToken(newToken)
     } catch (error) {
       console.error('Authentication error:', error.response?.data || error)
 
@@ -330,11 +357,7 @@ export default function App() {
     }
 
     const recognition = new SpeechRecognition()
-    recognition.lang = 'en-US'
-
-    recognition.onstart = () => {
-      console.log('Voice recognition started')
-    }
+    recognition.lang = 'en-IN'
 
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript
@@ -364,8 +387,16 @@ export default function App() {
 
     if (expenseLoading) return
 
-    if (Number(expForm.amount) <= 0) {
+    if (!Number.isFinite(Number(expForm.amount)) || Number(expForm.amount) <= 0) {
       alert('Please enter a valid expense amount.')
+      return
+    }
+
+    if (expForm.is_recurring &&
+        (!expForm.recurring_day ||
+         Number(expForm.recurring_day) < 1 ||
+         Number(expForm.recurring_day) > 31)) {
+      alert('Please enter a recurring day between 1 and 31.')
       return
     }
 
@@ -380,7 +411,8 @@ export default function App() {
 
       if (!payload.is_recurring) {
         delete payload.recurring_day
-        payload.is_recurring = false
+      } else {
+        payload.recurring_day = Number(payload.recurring_day)
       }
 
       await axios.post(`${API}/expenses/`, payload, authHeaders)
@@ -394,7 +426,6 @@ export default function App() {
       })
 
       await refreshData()
-
       alert('Expense added successfully!')
     } catch (error) {
       console.error('Add expense error:', error.response?.data || error)
@@ -423,6 +454,11 @@ export default function App() {
     e.preventDefault()
 
     if (incomeLoading) return
+
+    if (!Number.isFinite(Number(incForm.amount)) || Number(incForm.amount) <= 0) {
+      alert('Please enter a valid income amount.')
+      return
+    }
 
     setIncomeLoading(true)
 
@@ -458,6 +494,11 @@ export default function App() {
     e.preventDefault()
 
     if (debtLoading) return
+
+    if (!Number.isFinite(Number(debtForm.amount)) || Number(debtForm.amount) <= 0) {
+      alert('Please enter a valid debt amount.')
+      return
+    }
 
     setDebtLoading(true)
 
@@ -509,6 +550,12 @@ export default function App() {
 
     if (goalLoading) return
 
+    if (!Number.isFinite(Number(goalForm.target_amount)) ||
+        Number(goalForm.target_amount) <= 0) {
+      alert('Please enter a valid target amount.')
+      return
+    }
+
     setGoalLoading(true)
 
     try {
@@ -555,7 +602,7 @@ export default function App() {
       await axios.patch(
         `${API}/goals/${goal.id}/`,
         {
-          saved_amount: Number(goal.saved_amount) + amount
+          saved_amount: Number(goal.saved_amount || 0) + amount
         },
         authHeaders
       )
@@ -573,6 +620,12 @@ export default function App() {
     e.preventDefault()
 
     if (budgetLoading) return
+
+    if (!Number.isFinite(Number(budgetForm.total_amount)) ||
+        Number(budgetForm.total_amount) <= 0) {
+      alert('Please enter a valid budget amount.')
+      return
+    }
 
     setBudgetLoading(true)
 
@@ -719,7 +772,7 @@ export default function App() {
     .reduce((acc, d) => acc + Number(d.amount), 0)
 
   // LOGIN SCREEN
-  if (!me) {
+  if (!me && !appLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-emerald-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 p-4 transition-colors">
 
@@ -756,7 +809,6 @@ export default function App() {
           </div>
 
           <div className="space-y-4">
-
             <input
               className="w-full bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white px-5 py-4 rounded-xl border border-gray-200 dark:border-gray-600 focus:outline-none focus:border-emerald-500"
               placeholder="Username"
@@ -823,6 +875,7 @@ export default function App() {
           <p
             className="text-center text-gray-500 dark:text-gray-400 mt-6 cursor-pointer hover:text-emerald-600 transition"
             onClick={() => {
+              if (authLoading) return
               setMode(mode === 'login' ? 'register' : 'login')
               setAuthError('')
             }}
@@ -838,7 +891,7 @@ export default function App() {
   }
 
   // APP LOADING SCREEN
-  if (appLoading) {
+  if (appLoading || !me) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-white">
         <div className="text-center">
@@ -857,7 +910,6 @@ export default function App() {
 
         <div>
           <div className="p-6 flex items-center justify-between border-b border-gray-100 dark:border-gray-700">
-
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center">
                 <Wallet className="text-white w-5 h-5" />
@@ -881,7 +933,6 @@ export default function App() {
           </div>
 
           <nav className="p-4 space-y-2 mt-4">
-
             {[
               ['dashboard', LayoutDashboard, 'Dashboard'],
               ['income', TrendingUp, 'Income'],
@@ -908,7 +959,6 @@ export default function App() {
         </div>
 
         <div className="p-4 border-t border-gray-100 dark:border-gray-700">
-
           <div className="flex items-center gap-3 px-4 py-3 mb-4 bg-gray-50 dark:bg-gray-700 rounded-xl">
             <User size={20} className="text-emerald-600" />
 
@@ -938,7 +988,6 @@ export default function App() {
 
         {/* HEADER */}
         <header className="min-h-20 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3 px-8 py-4">
-
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white capitalize">
             {activeTab}
           </h2>
@@ -976,7 +1025,11 @@ export default function App() {
             </div>
 
             <button
-              onClick={() => downloadFile('export-excel', 'Report.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+              onClick={() => downloadFile(
+                'export-excel',
+                'Report.xlsx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+              )}
               className="flex items-center gap-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 text-gray-700 dark:text-white px-4 py-2 rounded-lg font-bold text-sm"
             >
               <Download size={16} /> Excel
@@ -1030,9 +1083,9 @@ export default function App() {
                     </p>
 
                     <h3 className={`text-4xl font-extrabold ${
-                      stats.health_score >= 80
+                      Number(stats.health_score || 0) >= 80
                         ? 'text-emerald-500'
-                        : stats.health_score >= 50
+                        : Number(stats.health_score || 0) >= 50
                           ? 'text-amber-500'
                           : 'text-red-500'
                     }`}>
@@ -1052,7 +1105,7 @@ export default function App() {
                     Total Income
                   </p>
                   <h3 className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">
-                    ${Number(stats.income || 0).toFixed(2)}
+                    {money(stats.income)}
                   </h3>
                 </div>
 
@@ -1061,7 +1114,7 @@ export default function App() {
                     Total Expenses
                   </p>
                   <h3 className="text-3xl font-bold text-red-500 dark:text-red-400">
-                    ${Number(stats.expense || 0).toFixed(2)}
+                    {money(stats.expense)}
                   </h3>
                 </div>
 
@@ -1071,11 +1124,11 @@ export default function App() {
                   </p>
 
                   <h3 className="text-3xl font-bold text-emerald-700 dark:text-emerald-400">
-                    ${availableBalance.toFixed(2)}
+                    {money(availableBalance)}
                   </h3>
 
                   <p className="text-xs text-emerald-600 dark:text-emerald-500 mt-1 font-medium">
-                    ${totalGoalsSaved.toFixed(2)} locked in Goals
+                    {money(totalGoalsSaved)} locked in Goals
                   </p>
                 </div>
               </div>
@@ -1183,7 +1236,6 @@ export default function App() {
                 <h3 className="text-lg font-bold mb-6">Add Income</h3>
 
                 <form onSubmit={handleAddIncome} className="flex flex-col gap-4">
-
                   <select
                     className="bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                     value={incForm.source}
@@ -1199,7 +1251,7 @@ export default function App() {
                     min="0.01"
                     step="0.01"
                     required
-                    placeholder="Amount ($)"
+                    placeholder="Amount (₹)"
                     className="bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                     value={incForm.amount}
                     onChange={e => setIncForm({ ...incForm, amount: e.target.value })}
@@ -1231,7 +1283,7 @@ export default function App() {
                     <div key={inc.id} className="flex justify-between items-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
                       <div>
                         <p className="font-bold capitalize">
-                          {inc.source.replace('_', ' ')}
+                          {(inc.source || '').replace('_', ' ')}
                         </p>
                         <p className="text-sm text-gray-500">
                           {inc.description} • {inc.date}
@@ -1239,7 +1291,7 @@ export default function App() {
                       </div>
 
                       <p className="font-bold text-emerald-600 text-lg">
-                        +${inc.amount}
+                        +{money(inc.amount)}
                       </p>
                     </div>
                   ))}
@@ -1260,7 +1312,6 @@ export default function App() {
                 <h3 className="text-lg font-bold mb-6">Add Expense</h3>
 
                 <form onSubmit={handleAddExpense} className="flex flex-col gap-4">
-
                   <select
                     className="bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                     value={expForm.category}
@@ -1279,7 +1330,7 @@ export default function App() {
                       min="0.01"
                       step="0.01"
                       required
-                      placeholder="Amount ($)"
+                      placeholder="Amount (₹)"
                       className="w-full bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600 pr-12"
                       value={expForm.amount}
                       onChange={e => setExpForm({ ...expForm, amount: e.target.value })}
@@ -1343,6 +1394,10 @@ export default function App() {
                     {expenseLoading ? 'Adding Expense...' : 'Add Expense'}
                   </button>
                 </form>
+
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">
+                  Email and in-app alerts are handled by the backend for individual expenses above ₹600.
+                </p>
               </div>
 
               <div className="md:col-span-2 bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-200 dark:border-gray-700">
@@ -1351,7 +1406,6 @@ export default function App() {
                 <div className="space-y-3">
                   {expenses.map(ex => (
                     <div key={ex.id} className="flex justify-between items-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl border dark:border-gray-700">
-
                       <div>
                         <p className="font-bold capitalize flex items-center gap-2">
                           {ex.category}
@@ -1370,12 +1424,13 @@ export default function App() {
 
                       <div className="flex items-center gap-4">
                         <p className="font-bold text-red-500 text-lg">
-                          -${ex.amount}
+                          -{money(ex.amount)}
                         </p>
 
                         <button
                           onClick={() => deleteExpense(ex.id)}
                           className="text-gray-400 hover:text-red-500"
+                          title="Delete expense"
                         >
                           <Trash2 size={18} />
                         </button>
@@ -1396,13 +1451,12 @@ export default function App() {
             <div className="space-y-6">
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
                 <div className="bg-green-50 dark:bg-green-900/20 p-6 rounded-2xl border border-green-200 dark:border-green-800">
                   <p className="text-green-700 dark:text-green-400 font-semibold mb-1">
                     Total to Receive
                   </p>
                   <h3 className="text-3xl font-bold text-green-600">
-                    ${totalToReceive.toFixed(2)}
+                    {money(totalToReceive)}
                   </h3>
                 </div>
 
@@ -1411,7 +1465,7 @@ export default function App() {
                     Total to Pay Back
                   </p>
                   <h3 className="text-3xl font-bold text-red-600">
-                    ${totalToPay.toFixed(2)}
+                    {money(totalToPay)}
                   </h3>
                 </div>
               </div>
@@ -1422,7 +1476,6 @@ export default function App() {
                   <h3 className="text-lg font-bold mb-6">Add New Record</h3>
 
                   <form onSubmit={handleAddDebt} className="flex flex-col gap-4">
-
                     <select
                       className="bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                       value={debtForm.type}
@@ -1445,7 +1498,7 @@ export default function App() {
                       min="0.01"
                       step="0.01"
                       required
-                      placeholder="Amount ($)"
+                      placeholder="Amount (₹)"
                       className="bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                       value={debtForm.amount}
                       onChange={e => setDebtForm({ ...debtForm, amount: e.target.value })}
@@ -1467,7 +1520,6 @@ export default function App() {
                   <div className="space-y-3">
                     {debts.filter(d => !d.is_settled).map(d => (
                       <div key={d.id} className="flex justify-between items-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-xl">
-
                         <div>
                           <p className="font-bold">{d.person_name}</p>
 
@@ -1482,7 +1534,7 @@ export default function App() {
 
                         <div className="flex items-center gap-4">
                           <p className="font-bold text-lg">
-                            ${d.amount}
+                            {money(d.amount)}
                           </p>
 
                           <button
@@ -1514,7 +1566,6 @@ export default function App() {
                 <h3 className="text-lg font-bold mb-6">New Savings Goal</h3>
 
                 <form onSubmit={handleAddGoal} className="flex flex-col gap-4">
-
                   <input
                     required
                     placeholder="Goal Name"
@@ -1528,7 +1579,7 @@ export default function App() {
                     min="0.01"
                     step="0.01"
                     required
-                    placeholder="Target Amount ($)"
+                    placeholder="Target Amount (₹)"
                     className="bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                     value={goalForm.target_amount}
                     onChange={e => setGoalForm({ ...goalForm, target_amount: e.target.value })}
@@ -1552,16 +1603,14 @@ export default function App() {
               </div>
 
               <div className="md:col-span-2 space-y-4">
-
                 {goals.map(goal => {
-                  const progress =
-                    (Number(goal.saved_amount) / Number(goal.target_amount)) * 100 || 0
+                  const target = Number(goal.target_amount || 0)
+                  const saved = Number(goal.saved_amount || 0)
+                  const progress = target > 0 ? (saved / target) * 100 : 0
 
                   return (
                     <div key={goal.id} className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-200 dark:border-gray-700">
-
                       <div className="flex justify-between items-end mb-2">
-
                         <div>
                           <h4 className="text-lg font-bold">
                             {goal.name}
@@ -1574,7 +1623,7 @@ export default function App() {
 
                         <div className="text-right">
                           <p className="text-amber-600 font-bold">
-                            ${goal.saved_amount} / ${goal.target_amount}
+                            {money(saved)} / {money(target)}
                           </p>
 
                           <button
@@ -1617,7 +1666,6 @@ export default function App() {
                 <h3 className="text-lg font-bold mb-6">Set Monthly Budget</h3>
 
                 <form onSubmit={handleAddBudget} className="flex flex-col gap-4">
-
                   <input
                     type="month"
                     required
@@ -1631,7 +1679,7 @@ export default function App() {
                     min="0.01"
                     step="0.01"
                     required
-                    placeholder="Total Budget Amount ($)"
+                    placeholder="Total Budget Amount (₹)"
                     className="bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                     value={budgetForm.total_amount}
                     onChange={e => setBudgetForm({ ...budgetForm, total_amount: e.target.value })}
@@ -1648,7 +1696,6 @@ export default function App() {
               </div>
 
               <div className="md:col-span-2 space-y-4">
-
                 {budgets.length === 0 && (
                   <p className="text-gray-500">
                     No budgets set yet. Create one to start tracking!
@@ -1657,7 +1704,7 @@ export default function App() {
 
                 {budgets.map(b => {
                   const spent = Number(stats.expense || 0)
-                  const limit = Number(b.total_amount)
+                  const limit = Number(b.total_amount || 0)
                   const remaining = limit - spent
                   const percentage = limit > 0 ? (spent / limit) * 100 : 0
 
@@ -1668,16 +1715,14 @@ export default function App() {
 
                   return (
                     <div key={b.id} className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-200 dark:border-gray-700">
-
                       <div className="flex justify-between items-end mb-4">
-
                         <div>
                           <h4 className="text-lg font-bold mb-1">
                             Budget for {b.month}
                           </h4>
 
                           <p className="text-gray-500 text-sm">
-                            Limit: ${limit.toFixed(2)}
+                            Limit: {money(limit)}
                           </p>
                         </div>
 
@@ -1685,11 +1730,11 @@ export default function App() {
                           <p className={`font-bold text-2xl ${
                             remaining < 0 ? 'text-red-500' : 'text-emerald-600'
                           }`}>
-                            ${Math.abs(remaining).toFixed(2)} {remaining < 0 ? 'Over' : 'Left'}
+                            {money(Math.abs(remaining))} {remaining < 0 ? 'Over' : 'Left'}
                           </p>
 
                           <p className="text-xs text-gray-500">
-                            Spent: ${spent.toFixed(2)}
+                            Spent: {money(spent)}
                           </p>
                         </div>
                       </div>
@@ -1711,7 +1756,7 @@ export default function App() {
 
                       {remaining < 0 && (
                         <p className="text-red-600 text-sm mt-3 bg-red-50 dark:bg-red-900/20 p-2 rounded-lg text-center font-bold">
-                          You have exceeded your budget by ${Math.abs(remaining).toFixed(2)}!
+                          You have exceeded your budget by {money(Math.abs(remaining))}!
                         </p>
                       )}
                     </div>
@@ -1726,13 +1771,11 @@ export default function App() {
             <div className="max-w-2xl space-y-6">
 
               <div className="bg-white dark:bg-gray-800 p-8 rounded-2xl border border-gray-200 dark:border-gray-700">
-
                 <h3 className="text-xl font-bold mb-6">
                   Profile Settings
                 </h3>
 
                 <form onSubmit={handleUpdateProfile} className="flex flex-col gap-6">
-
                   <div>
                     <label className="block text-sm font-medium mb-2">
                       Username (Read Only)
@@ -1740,14 +1783,14 @@ export default function App() {
 
                     <input
                       disabled
-                      value={me.username}
+                      value={me.username || ''}
                       className="w-full bg-gray-100 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                     />
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium mb-2">
-                      Monthly Income Setup ($)
+                      Monthly Income Setup (₹)
                     </label>
 
                     <input
@@ -1755,7 +1798,7 @@ export default function App() {
                       min="0"
                       step="0.01"
                       required
-                      placeholder="e.g. 3000"
+                      placeholder="e.g. 30000"
                       className="w-full bg-gray-50 dark:bg-gray-700 p-3 rounded-xl border dark:border-gray-600"
                       value={profileForm.monthly_income}
                       onChange={e => setProfileForm({
@@ -1775,7 +1818,6 @@ export default function App() {
 
               {/* DANGER ZONE */}
               <div className="bg-red-50 dark:bg-red-900/20 p-8 rounded-2xl border border-red-200 dark:border-red-800">
-
                 <h3 className="text-xl font-bold text-red-700 dark:text-red-400 mb-2">
                   Danger Zone
                 </h3>
