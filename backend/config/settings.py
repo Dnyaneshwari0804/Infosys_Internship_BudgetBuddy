@@ -15,7 +15,12 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-CHANGE-ME-LATER-FOR-PROD')
 DEBUG = False  # MUST be False for production
 
 # Allow Vercel domains, plus localhost for local testing
-ALLOWED_HOSTS = ['.vercel.app', '127.0.0.1', 'localhost']
+ALLOWED_HOSTS = [
+    '.vercel.app',
+    '.onrender.com',
+    '127.0.0.1',
+    'localhost'
+]
 
 # Required for POST requests (Login, Register, Add Expense) to work on Vercel
 CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
