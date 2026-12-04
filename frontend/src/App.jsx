@@ -3,7 +3,7 @@ import axios from 'axios'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, LineChart, Line } from 'recharts'
 import { LayoutDashboard, Wallet, TrendingUp, Target, PieChart as PieIcon, LogOut, Download, Bell, User, Edit, Trash2, PlusCircle, Settings, HandCoins, Sparkles, Mic, Sun, Moon, Activity } from 'lucide-react'
 
-const API = 'http://127.0.0.1:8000/api'
+const API = 'https://budgetbuddy-backend-jlsd.onrender.com/api'
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899']
 
 export default function App() {
