@@ -6,13 +6,13 @@ from rest_framework.response import Response
 from django.http import HttpResponse
 from django.db.models import Sum
 from django.db.models.functions import TruncMonth
-from django.conf import settings
 from datetime import date
 import csv
 import logging
 import threading
 from reportlab.pdfgen import canvas
 from openpyxl import Workbook
+
 from .models import User, Expense, Income, Budget, SavingsGoal, Notification, Debt
 from .serializers import *
 
@@ -54,11 +54,13 @@ class AIInsightsView(APIView):
         expenses = request.user.expenses.all()
         if not expenses.exists():
             return Response({"insight": "🤖 AI Tip: Start logging your expenses so I can analyze your spending habits!"})
+        
         top_category = expenses.values('category').annotate(total=Sum('amount')).order_by('-total').first()
         total_spent = expenses.aggregate(Sum('amount'))['amount__sum']
         category_name = top_category['category'].capitalize()
         percentage = (top_category['total'] / total_spent) * 100
         insight_text = f"🤖 AI Tip: You spent {percentage:.1f}% of your total expenses on {category_name}. "
+        
         if percentage > 40:
             insight_text += f"Try limiting your {category_name.lower()} expenses to save more money!"
         else:
@@ -71,8 +73,7 @@ class DashboardStatsView(APIView):
         today = date.today()
         recurring_expenses = request.user.expenses.filter(is_recurring=True, recurring_day=today.day)
         for exp in recurring_expenses:
-            if "(Recurring)" in exp.description:
-                continue
+            if "(Recurring)" in exp.description: continue
             exists = request.user.expenses.filter(category=exp.category, amount=exp.amount, date__year=today.year, date__month=today.month, description__contains="(Recurring)").exists()
             if not exists:
                 Expense.objects.create(user=request.user, category=exp.category, amount=exp.amount, description=f"{exp.description} (Recurring)", date=today, is_recurring=True, recurring_day=today.day)
@@ -81,6 +82,7 @@ class DashboardStatsView(APIView):
         total_expense = request.user.expenses.aggregate(Sum('amount'))['amount__sum'] or 0
         savings = float(total_income) - float(total_expense)
         health_score = 50
+        
         if total_income > 0:
             savings_rate = (savings / float(total_income)) * 100
             if savings_rate >= 20: health_score = 90
@@ -91,10 +93,8 @@ class DashboardStatsView(APIView):
         current_month = today.strftime('%Y-%m')
         budget = request.user.budgets.filter(month=current_month).first()
         if budget:
-            if float(total_expense) <= float(budget.total_amount):
-                health_score = min(100, health_score + 10)
-            else:
-                health_score = max(0, health_score - 20)
+            if float(total_expense) <= float(budget.total_amount): health_score = min(100, health_score + 10)
+            else: health_score = max(0, health_score - 20)
 
         return Response({'income': float(total_income), 'expense': float(total_expense), 'savings': savings, 'health_score': health_score})
 
@@ -104,14 +104,17 @@ class MonthlyTrendsView(APIView):
         expenses_by_month = request.user.expenses.annotate(month=TruncMonth('date')).values('month').annotate(total=Sum('amount')).order_by('month')
         incomes_by_month = request.user.incomes.annotate(month=TruncMonth('date')).values('month').annotate(total=Sum('amount')).order_by('month')
         data_dict = {}
+        
         for inc in incomes_by_month:
             m = inc['month'].strftime('%b %Y')
             if m not in data_dict: data_dict[m] = {'month': m, 'Income': 0, 'Expense': 0}
             data_dict[m]['Income'] += float(inc['total'])
+            
         for exp in expenses_by_month:
             m = exp['month'].strftime('%b %Y')
             if m not in data_dict: data_dict[m] = {'month': m, 'Income': 0, 'Expense': 0}
             data_dict[m]['Expense'] += float(exp['total'])
+            
         sorted_data = [data_dict[k] for k in sorted(data_dict.keys(), key=lambda x: list(data_dict.keys()).index(x))]
         return Response(sorted_data)
 
@@ -169,8 +172,8 @@ class ClearDataView(APIView):
 class ExpenseViewSet(viewsets.ModelViewSet):
     serializer_class = ExpenseSerializer
     permission_classes = [IsAuthenticated]
-    def get_queryset(self):
-        return self.request.user.expenses.all()
+    def get_queryset(self): return self.request.user.expenses.all()
+    
     def perform_create(self, serializer):
         expense = serializer.save(user=self.request.user)
         if float(expense.amount) > 600:
