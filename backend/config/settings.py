@@ -151,12 +151,10 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {'ACCESS_TOKEN_LIFETIME': timedelta(days=1)}
 
 # ---- CORS ----
-# ALLOW ALL ORIGINS is the safest way to get your app working instantly on Vercel
 CORS_ALLOW_ALL_ORIGINS = True 
 
 # ---- Email Configuration ----
-# ---- Email Configuration (SendGrid Web API) ----
-# This bypasses Render's SMTP blocks by using HTTP.
-EMAIL_BACKEND = "django_sendgrid_v5.backends.SendgridBackend"
-SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY')
-DEFAULT_FROM_EMAIL = os.getenv('thombaldnyaneshwari40@gmail.com')  # Use your verified sender email
+# We use the Resend HTTP API directly in views.py, so Django's default 
+# backend is set to console to prevent SMTP timeout crashes on Render.
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = 'thombaldnyaneshwari40@gmail.com' # Hardcoded to prevent NoneType errors
