@@ -9,7 +9,6 @@ from django.db.models.functions import TruncMonth
 from datetime import date
 import csv
 import logging
-import threading
 from reportlab.pdfgen import canvas
 from openpyxl import Workbook
 
@@ -23,7 +22,7 @@ def send_email_via_resend(subject, message, recipient_list):
         requests.post(
             "https://api.resend.com/emails",
             headers={
-                "Authorization": "Bearer re_dtHxvSBj_JAV5PB3ZJ2dXVdASVTufxsf3",
+                "Authorization": "Bearer re_RNp5ptNN_DAvMxDtj5MND2FBA56pjtfEC",
                 "Content-Type": "application/json"
             },
             json={
@@ -32,7 +31,7 @@ def send_email_via_resend(subject, message, recipient_list):
                 "subject": subject,
                 "text": message
             },
-            timeout=10
+            timeout=3 # Short timeout so it doesn't freeze the app
         )
     except Exception as e:
         logger.exception(f"Resend API failed: {e}")
@@ -183,7 +182,9 @@ class ExpenseViewSet(viewsets.ModelViewSet):
                 total_expense = self.request.user.expenses.aggregate(Sum('amount'))['amount__sum'] or 0
                 remaining = float(total_income) - float(total_expense)
                 email_message = f"Hello {self.request.user.username},\n\nYou logged an expense of ₹{expense.amount} for {expense.category}.\n\nTotal Income: ₹{float(total_income):.2f}\nTotal Spent: ₹{float(total_expense):.2f}\nRemaining Balance: ₹{remaining:.2f}\n\nBest,\nBudgetBuddy"
-                threading.Thread(target=send_email_via_resend, args=('BudgetBuddy - Large Expense Alert', email_message, [self.request.user.email])).start()
+                
+                # Removed Threading - Sends directly so Render doesn't kill the process
+                send_email_via_resend('BudgetBuddy - Large Expense Alert', email_message, [self.request.user.email])
 
 class IncomeViewSet(viewsets.ModelViewSet):
     serializer_class = IncomeSerializer
