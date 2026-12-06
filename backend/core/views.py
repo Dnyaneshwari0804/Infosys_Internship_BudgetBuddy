@@ -23,7 +23,7 @@ def send_email_via_resend(subject, message, recipient_list):
         requests.post(
             "https://api.resend.com/emails",
             headers={
-                "Authorization": "Bearer re_DvarubJV_7B7t7GUNDSendqgzvFLST925",
+                "Authorization": "Bearer re_cBXLjw6K_47QU59sfQZ72EBvAAKAGBbMe",
                 "Content-Type": "application/json"
             },
             json={
