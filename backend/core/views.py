@@ -1,4 +1,4 @@
-
+import requests
 from rest_framework import generics, viewsets, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
@@ -7,12 +7,12 @@ from rest_framework.response import Response
 from django.http import HttpResponse
 from django.db.models import Sum
 from django.db.models.functions import TruncMonth
-from django.core.mail import send_mail
 from django.conf import settings
 
 from datetime import date
 import csv
 import logging
+import threading
 
 from reportlab.pdfgen import canvas
 from openpyxl import Workbook
@@ -23,8 +23,27 @@ from .models import (
 )
 from .serializers import *
 
-
 logger = logging.getLogger(__name__)
+
+# --- Helper function for background email via Resend API ---
+def send_email_via_resend(subject, message, recipient_list):
+    try:
+        requests.post(
+            "https://api.resend.com/emails",
+            headers={
+                "Authorization": "Bearer re_DvarubJV_7B7t7GUNDSendqgzvFLST925",
+                "Content-Type": "application/json"
+            },
+            json={
+                "from": "onboarding@resend.dev",
+                "to": recipient_list,
+                "subject": subject,
+                "text": message
+            },
+            timeout=10
+        )
+    except Exception as e:
+        logger.exception(f"Resend API failed: {e}")
 
 
 # ---------------- AUTH VIEWS ----------------
@@ -346,61 +365,42 @@ class ExpenseViewSet(viewsets.ModelViewSet):
         return self.request.user.expenses.all()
 
     def perform_create(self, serializer):
-
         # Save expense first
         expense = serializer.save(user=self.request.user)
 
         # Trigger alert only above Rs. 600
         if float(expense.amount) > 600:
-
             # Create in-app notification
             Notification.objects.create(
                 user=self.request.user,
                 title="Large Expense Alert",
-                message=(
-                    f"You spent ₹{expense.amount} "
-                    f"on {expense.category}."
-                )
+                message=(f"You spent ₹{expense.amount} on {expense.category}.")
             )
 
-            # Send email separately
-            try:
-                if self.request.user.email:
+            # Send email in background (so it doesn't block the frontend)
+            if self.request.user.email:
+                total_income = self.request.user.incomes.aggregate(Sum('amount'))['amount__sum'] or 0
+                total_expense = self.request.user.expenses.aggregate(Sum('amount'))['amount__sum'] or 0
+                remaining = float(total_income) - float(total_expense)
 
-                    total_income = self.request.user.incomes.aggregate(
-                        Sum('amount')
-                    )['amount__sum'] or 0
+                email_message = (
+                    f"Hello {self.request.user.username},\n\n"
+                    f"You logged an expense of ₹{expense.amount} for {expense.category}.\n\n"
+                    f"Total Income: ₹{float(total_income):.2f}\n"
+                    f"Total Spent: ₹{float(total_expense):.2f}\n"
+                    f"Remaining Balance: ₹{remaining:.2f}\n\n"
+                    "Best,\nBudgetBuddy"
+                )
 
-                    total_expense = self.request.user.expenses.aggregate(
-                        Sum('amount')
-                    )['amount__sum'] or 0
-
-                    remaining = (
-                        float(total_income) - float(total_expense)
-                    )
-
-                    email_message = (
-                        f"Hello {self.request.user.username},\n\n"
-                        f"You logged an expense of ₹{expense.amount} "
-                        f"for {expense.category}.\n\n"
-                        f"Total Income: ₹{float(total_income):.2f}\n"
-                        f"Total Spent: ₹{float(total_expense):.2f}\n"
-                        f"Remaining Balance: ₹{remaining:.2f}\n\n"
-                        "Best,\nBudgetBuddy"
-                    )
-
-                    send_mail(
+                # Send in a separate thread using Resend API
+                threading.Thread(
+                    target=send_email_via_resend,
+                    args=(
                         'BudgetBuddy - Large Expense Alert',
                         email_message,
-                        settings.DEFAULT_FROM_EMAIL,
-                        [self.request.user.email],
-                        fail_silently=False
+                        [self.request.user.email]
                     )
-
-            except Exception:
-                logger.exception(
-                    "BudgetBuddy email notification failed"
-                )
+                ).start()
 
 
 class IncomeViewSet(viewsets.ModelViewSet):

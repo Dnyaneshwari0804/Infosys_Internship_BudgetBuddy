@@ -3,6 +3,7 @@ from datetime import timedelta
 import os
 import dj_database_url
 from dotenv import load_dotenv
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -24,6 +25,7 @@ LOGGING = {
         },
     },
 }
+
 # Load environment variables from .env file
 load_dotenv()
 
@@ -34,7 +36,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-CHANGE-ME-LATER-FOR-PROD')
 DEBUG = False  # MUST be False for production
 
-# Allow Vercel domains, plus localhost for local testing
+# Allow Vercel domains, Render domains, and localhost
 ALLOWED_HOSTS = [
     '.vercel.app',
     '.onrender.com',
@@ -42,8 +44,14 @@ ALLOWED_HOSTS = [
     'localhost'
 ]
 
-# Required for POST requests (Login, Register, Add Expense) to work on Vercel
-CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
+# Required for POST requests to work on Vercel & Render
+CSRF_TRUSTED_ORIGINS = [
+    'https://*.vercel.app',
+    'https://*.onrender.com'
+]
+
+# Required for Render to know it's behind a proxy (fixes CORS issues)
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # ---- Apps ----
 INSTALLED_APPS = [
@@ -64,7 +72,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware', # Must be at the top
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware', # For serving static files in production
+    'whitenoise.middleware.WhiteNoiseMiddleware', # For serving static files
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -94,7 +102,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # ---- Database ----
-# Uses DATABASE_URL from Vercel Environment Variables (Supabase connection string)
 DATABASES = {
     'default': dj_database_url.config(
         default=os.getenv('DATABASE_URL'),
@@ -123,8 +130,6 @@ USE_TZ = True
 # ---- Static Files (WhiteNoise Configuration) ----
 STATIC_URL = 'static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-
-# Modern Django (4.2+) way to configure WhiteNoise
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -146,14 +151,12 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {'ACCESS_TOKEN_LIFETIME': timedelta(days=1)}
 
 # ---- CORS ----
-# Allows your Vercel frontend to connect to the backend
+# ALLOW ALL ORIGINS is the safest way to get your app working instantly on Vercel
 CORS_ALLOW_ALL_ORIGINS = True 
 
 # ---- Email Configuration ----
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
-EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
-DEFAULT_FROM_EMAIL = os.getenv('EMAIL_HOST_USER')
+# ---- Email Configuration (SendGrid Web API) ----
+# This bypasses Render's SMTP blocks by using HTTP.
+EMAIL_BACKEND = "django_sendgrid_v5.backends.SendgridBackend"
+SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY')
+DEFAULT_FROM_EMAIL = os.getenv('thombaldnyaneshwari40@gmail.com')  # Use your verified sender email
