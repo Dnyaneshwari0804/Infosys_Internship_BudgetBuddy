@@ -39,7 +39,7 @@ const getError = (error) =>
 
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem("access_token") || "");
-  const [isDark, setIsDark] = useState(() => localStorage.getItem("theme") === "dark");
+  const [isDark, setIsDark] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [mobileMenu, setMobileMenu] = useState(false);
   
