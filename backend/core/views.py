@@ -1,4 +1,5 @@
 import requests
+import os
 from rest_framework import generics, viewsets, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
@@ -22,7 +23,8 @@ def send_email_via_resend(subject, message, recipient_list):
         requests.post(
             "https://api.resend.com/emails",
             headers={
-                "Authorization": "Bearer re_UJmywtBQ_KN1KquqMBFJFg6yGw9D9uW6e",
+                # This pulls the key from Render securely
+                "Authorization": f"Bearer {os.getenv('RESEND_API_KEY')}", 
                 "Content-Type": "application/json"
             },
             json={
@@ -35,7 +37,6 @@ def send_email_via_resend(subject, message, recipient_list):
         )
     except Exception as e:
         logger.exception(f"Resend API failed: {e}")
-
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
