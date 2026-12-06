@@ -26,34 +26,18 @@ LOGGING = {
     },
 }
 
-# Load environment variables from .env file
 load_dotenv()
 
-# ---- Paths ----
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# ---- Security ----
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-CHANGE-ME-LATER-FOR-PROD')
-DEBUG = False  # MUST be False for production
+DEBUG = False 
 
-# Allow Vercel domains, Render domains, and localhost
-ALLOWED_HOSTS = [
-    '.vercel.app',
-    '.onrender.com',
-    '127.0.0.1',
-    'localhost'
-]
+ALLOWED_HOSTS = ['.vercel.app', '.onrender.com', '127.0.0.1', 'localhost']
 
-# Required for POST requests to work on Vercel & Render
-CSRF_TRUSTED_ORIGINS = [
-    'https://*.vercel.app',
-    'https://*.onrender.com'
-]
-
-# Required for Render to know it's behind a proxy (fixes CORS issues)
+CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app', 'https://*.onrender.com']
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-# ---- Apps ----
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -61,18 +45,15 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # Third-party
     'rest_framework',
     'corsheaders',
-    # Local
     'core',
 ]
 
-# ---- Middleware ----
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware', # Must be at the top
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware', # For serving static files
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -83,7 +64,6 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'config.urls'
 
-# ---- Templates ----
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -101,7 +81,6 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-# ---- Database ----
 DATABASES = {
     'default': dj_database_url.config(
         default=os.getenv('DATABASE_URL'),
@@ -110,10 +89,8 @@ DATABASES = {
     )
 }
 
-# ---- Custom User Model ----
 AUTH_USER_MODEL = 'core.User'
 
-# ---- Password Validation ----
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -121,13 +98,11 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-# ---- i18n ----
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
-# ---- Static Files (WhiteNoise Configuration) ----
 STATIC_URL = 'static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 STORAGES = {
@@ -141,7 +116,6 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# ---- DRF + JWT ----
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
@@ -150,11 +124,7 @@ REST_FRAMEWORK = {
 
 SIMPLE_JWT = {'ACCESS_TOKEN_LIFETIME': timedelta(days=1)}
 
-# ---- CORS ----
 CORS_ALLOW_ALL_ORIGINS = True 
 
-# ---- Email Configuration ----
-# We use the Resend HTTP API directly in views.py, so Django's default 
-# backend is set to console to prevent SMTP timeout crashes on Render.
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-DEFAULT_FROM_EMAIL = 'thombaldnyaneshwari40@gmail.com' # Hardcoded to prevent NoneType errors
+DEFAULT_FROM_EMAIL = 'thombaldnyaneshwari40@gmail.com'
