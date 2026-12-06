@@ -22,7 +22,7 @@ def send_email_via_resend(subject, message, recipient_list):
         requests.post(
             "https://api.resend.com/emails",
             headers={
-                "Authorization": "Bearer re_RNp5ptNN_DAvMxDtj5MND2FBA56pjtfEC",
+                "Authorization": "Bearer re_UJmywtBQ_KN1KquqMBFJFg6yGw9D9uW6e",
                 "Content-Type": "application/json"
             },
             json={
@@ -31,7 +31,7 @@ def send_email_via_resend(subject, message, recipient_list):
                 "subject": subject,
                 "text": message
             },
-            timeout=3 # Short timeout so it doesn't freeze the app
+            timeout=5
         )
     except Exception as e:
         logger.exception(f"Resend API failed: {e}")
@@ -183,7 +183,6 @@ class ExpenseViewSet(viewsets.ModelViewSet):
                 remaining = float(total_income) - float(total_expense)
                 email_message = f"Hello {self.request.user.username},\n\nYou logged an expense of ₹{expense.amount} for {expense.category}.\n\nTotal Income: ₹{float(total_income):.2f}\nTotal Spent: ₹{float(total_expense):.2f}\nRemaining Balance: ₹{remaining:.2f}\n\nBest,\nBudgetBuddy"
                 
-                # Removed Threading - Sends directly so Render doesn't kill the process
                 send_email_via_resend('BudgetBuddy - Large Expense Alert', email_message, [self.request.user.email])
 
 class IncomeViewSet(viewsets.ModelViewSet):
